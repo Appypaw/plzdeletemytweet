@@ -1,11 +1,13 @@
 // ==UserScript==
 // @name         TweetXer (Posts Delete)
 // @namespace    https://github.com/lucahammer/tweetXer/
-// @version      2.2
+// @version      2.3
 // @description  프로필 Posts 탭에서 삭제 메뉴가 있는 게시물만 삭제
 // @match        https://x.com/*
 // @match        https://twitter.com/*
-// @grant        none
+// @grant        GM_info
+// @sandbox      DOM
+// @inject-into  content
 // @run-at       document-idle
 // ==/UserScript==
 
