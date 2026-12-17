@@ -1,0 +1,28 @@
+{
+  "name": "plzdeletemytweet",
+  "version": "1.0.0",
+  "description": "Based on [TweetXer](https://github.com/lucahammer/tweetXer) by Luca Hammer.",
+  "main": "script.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --check script.js && node --test tests/*.test.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Appypaw/plzdeletemytweet.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Appypaw/plzdeletemytweet/issues"
+  },
+  "homepage": "https://github.com/Appypaw/plzdeletemytweet#readme",
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  },
+  "private": true
+}
