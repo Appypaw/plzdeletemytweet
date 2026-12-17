@@ -20,9 +20,11 @@ Deletes your own posts and replies, including mentions you wrote, and undoes you
 
 ## Validation
 
-Run `npm ci` and `npm test` (Node.js 22 or newer). Tests cover repost-only mode with localized menu fallback, quoted-post isolation, deletion verification across DOM re-renders, and stopping before confirmation. Live X behavior has not been verified.
+Run `npm ci` and `npm test` (Node.js 22 or newer). Tests cover repost-only mode with localized menu fallback, quoted-post isolation, deletion verification across DOM re-renders, and stopping before confirmation. Current X markup was inspected in Firefox: article/permalink discovery, More → Delete menu, and the delete dialog were checked without confirming deletion. Actual deletion requests and live repost cancellation have not been verified.
 
-Version 2.5 scopes actions to the main timeline, accepts absolute status links, excludes quoted-post controls, and supports Korean/English undo-repost menu labels when the test ID is unavailable.
+Version 2.7 supports the new X UI without tweet test IDs or time elements, finds More/repost buttons by accessible labels and pressed state, and identifies the Delete post dialog by its heading and button text. It also reports loaded/identified post counts when no targets are found.
+
+The script scopes actions to the main timeline, accepts absolute status links, excludes quoted-post controls, and supports Korean/English undo-repost menu labels when the test ID is unavailable.
 
 ## License
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TweetXer (Posts, Replies & Reposts)
 // @namespace    https://github.com/lucahammer/tweetXer/
-// @version      2.6
+// @version      2.7
 // @description  프로필 게시물·답글 삭제 및 리포스트 취소
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -18,7 +18,7 @@
     const panel = document.createElement('div');
     panel.id = 'tweetxer-panel';
     panel.style.cssText = 'position:fixed;top:20px;left:20px;z-index:2147483647;width:280px;padding:16px;background:#15202b;color:white;border:1px solid #536471;border-radius:12px;font:14px sans-serif;box-shadow:0 4px 16px #0006';
-    panel.innerHTML = '<b>TweetXer</b><p id="tx-info" aria-live="polite">본인 프로필의 게시물 또는 답글 탭에서 시작하세요. 본인 글·답글을 삭제하고 리포스트를 취소합니다.</p><label>작업 <select id="tx-mode"><option value="all">글 삭제 + 리포스트 취소</option><option value="posts">글·답글만 삭제</option><option value="reposts">리포스트만 취소</option></select></label><p></p><button id="tx-start" type="button">시작</button> <button id="tx-stop" type="button" disabled>중지</button>';
+    panel.innerHTML = '<b>TweetXer 2.7</b><p id="tx-info" aria-live="polite">본인 프로필의 게시물 또는 답글 탭에서 시작하세요. 본인 글·답글을 삭제하고 리포스트를 취소합니다.</p><label>작업 <select id="tx-mode"><option value="all">글 삭제 + 리포스트 취소</option><option value="posts">글·답글만 삭제</option><option value="reposts">리포스트만 취소</option></select></label><p></p><button id="tx-start" type="button">시작</button> <button id="tx-stop" type="button" disabled>중지</button>';
     document.body.appendChild(panel);
     const info = panel.querySelector('#tx-info');
     const start = panel.querySelector('#tx-start');
@@ -47,9 +47,24 @@
             }
             return true;
         });
-    const control = (tweet, testid) => ownElements(tweet, `[data-testid="${testid}"]`)[0];
+    const textOf = el => (el.getAttribute('aria-label') || el.textContent).trim().replace(/\s+/g, ' ');
+    const isRepostButton = el => /(?:\breposts?\b|\bretweets?\b|리포스트|리트윗|재게시)/i.test(textOf(el));
+    function control(tweet, testid) {
+        const legacy = ownElements(tweet, `[data-testid="${testid}"]`)[0];
+        if (legacy) return legacy;
+        const buttons = ownElements(tweet, 'button');
+        if (testid === 'caret') return buttons.find(el => /^(More|더 보기|더보기)$/i.test(textOf(el)));
+        if (testid === 'unretweet' || testid === 'retweet') {
+            return buttons.find(el => isRepostButton(el) &&
+                el.getAttribute('aria-pressed') === (testid === 'unretweet' ? 'true' : 'false'));
+        }
+        return null;
+    }
     function identity(tweet) {
-        const link = ownElements(tweet, 'a[href*="/status/"] time')[0]?.closest('a');
+        const link = ownElements(tweet, 'a[href*="/status/"] time')[0]?.closest('a') ||
+            ownElements(tweet, 'a[href*="/status/"]').find(el =>
+                el.getAttribute('aria-hidden') !== 'true' &&
+                /^\/[^/]+\/status\/\d+\/?$/.test(new URL(el.getAttribute('href'), location.origin).pathname));
         if (!link) return null;
         const url = new URL(link.getAttribute('href'), location.origin);
         if (!['x.com', 'twitter.com', location.hostname].includes(url.hostname)) return null;
@@ -57,12 +72,24 @@
         return parts && { author: parts[1].toLowerCase(), id: parts[2] };
     }
     const tweets = () => Array.from(document.querySelectorAll(
-        '[data-testid="primaryColumn"] [data-testid="tweet"], main [data-testid="tweet"]'
-    )).filter(tweet => !tweet.parentElement?.closest('[data-testid="tweet"]'));
+        '[data-testid="primaryColumn"] [data-testid="tweet"], main [data-testid="tweet"], main article'
+    )).filter(tweet => !tweet.parentElement?.closest('[data-testid="tweet"], article'));
     const matchingTweets = id => tweets().filter(tweet => identity(tweet)?.id === id);
     const menuAction = (testid, label) => findVisible(`[role="menu"] [data-testid="${testid}"]`) ||
         Array.from(document.querySelectorAll('[role="menu"] [role="menuitem"]'))
             .find(el => visible(el) && label.test(el.textContent.trim().replace(/\s+/g, ' ')));
+
+    const deleteLabel = /^(Delete|삭제)(\s+(post|게시물|트윗))?$/i;
+    function deleteConfirmation() {
+        const legacy = findVisible('[data-testid="confirmationSheetConfirm"]');
+        if (legacy) return legacy;
+        return Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]'))
+            .filter(visible)
+            .filter(dialog => /(?:Delete (?:post|tweet)|(?:게시물|트윗)\s*삭제|삭제하시겠)/i.test(
+                Array.from(dialog.querySelectorAll('h1, h2, [role="heading"]')).map(el => el.textContent).join(' ')))
+            .flatMap(dialog => Array.from(dialog.querySelectorAll('button, [role="button"]')))
+            .find(el => visible(el) && deleteLabel.test(textOf(el)));
+    }
 
     async function waitFor(find, timeout = 6000) {
         const deadline = Date.now() + timeout;
@@ -129,7 +156,9 @@
                 }
                 if (!candidate) {
                     if (++emptyRounds >= 8) {
-                        info.textContent = `${count}개 처리 확인. 추가 게시물을 찾지 못해 중지했습니다. 남은 글이 있다면 다시 시작하세요.`;
+                        const loaded = tweets();
+                        const identified = loaded.filter(identity).length;
+                        info.textContent = `${count}개 처리 확인. 추가 대상을 찾지 못해 중지했습니다. (화면 게시물 ${loaded.length}개, 식별 ${identified}개, 프로필 @${username})`;
                         break;
                     }
                     info.textContent = `${count}개 처리 확인. 다음 게시물 로딩 대기 (${emptyRounds}/8)…`;
@@ -166,15 +195,12 @@
                 const menu = await waitFor(() => findVisible('[role="menu"]'));
                 if (!running) { dismissMenu(); break; }
                 if (!menu) throw new Error('게시물 메뉴를 열지 못했습니다. X 화면이나 선택자가 변경됐을 수 있습니다.');
-                const deleteButton = menuAction('delete', /^(Delete|삭제)(\s+(post|게시물|트윗))?$/i);
+                const deleteButton = menuAction('delete', deleteLabel);
                 if (!deleteButton) {
-                    seen.add(`post:${id}`);
-                    dismissMenu();
-                    await sleep(300);
-                    continue;
+                    throw new Error('본인 게시물 메뉴에서 삭제 항목을 찾지 못했습니다. 화면 언어와 메뉴를 확인하세요.');
                 }
                 deleteButton.click();
-                const confirm = await waitFor(() => findVisible('[data-testid="confirmationSheetConfirm"]'));
+                const confirm = await waitFor(deleteConfirmation);
                 if (!running) { dismissMenu(); break; }
                 if (!confirm) throw new Error('삭제 확인 창을 찾지 못했습니다. 화면을 확인하세요.');
                 confirm.click();
