@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const fs = require('node:fs');
 const source = fs.readFileSync('script.js', 'utf8');
-const post = (author, id, button = 'caret', extra = '') => `<article data-testid="tweet"><a href="https://x.com/${author}/status/${id}"><time>today</time></a>${extra}<button data-testid="${button}"></button></article>`;
+const post = (author, id, button = 'caret', extra = '') => `<article data-testid="tweet"><a role="link" href="https://x.com/${author}/status/${id}"><time>today</time></a>${extra}<button data-testid="${button}"></button></article>`;
 function setup(html) {
     const dom = new JSDOM(`<main>${html}</main>`, { url: 'https://x.com/me/with_replies', runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window;
@@ -68,11 +68,14 @@ test('re-rendered post is not counted as deleted', async () => {
 test('stop while menu opens prevents confirmation', async () => {
     const { w, d, run } = setup(post('other', '1', 'unretweet'));
     let confirmed = false;
+    let opened = false;
     d.querySelector('article button').onclick = () => {
+        opened = true;
         menu(d, 'Undo repost', () => confirmed = true);
         d.querySelector('#tx-stop').click();
     };
     await run('reposts');
+    assert.equal(opened, true);
     assert.equal(confirmed, false);
     assert.equal(d.querySelector('#tx-start').disabled, false);
     w.close();

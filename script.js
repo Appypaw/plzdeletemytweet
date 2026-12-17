@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TweetXer (Posts, Replies & Reposts)
 // @namespace    https://github.com/lucahammer/tweetXer/
-// @version      2.5
+// @version      2.6
 // @description  프로필 게시물·답글 삭제 및 리포스트 취소
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -38,8 +38,15 @@
 
     // Scope controls to the outer post, excluding embedded quoted posts.
     const ownElements = (tweet, selector) => Array.from(tweet.querySelectorAll(selector))
-        .filter(el => el.closest('[data-testid="tweet"], article') === tweet &&
-            !el.closest('[data-testid="quoteTweet"], [role="link"]'));
+        .filter(el => {
+            if (el.closest('[data-testid="tweet"], article') !== tweet) return false;
+            // Normal timestamp anchors also have role="link". Only non-anchor
+            // link containers inside this post identify embedded quote cards.
+            for (let parent = el; parent && parent !== tweet; parent = parent.parentElement) {
+                if (parent.matches('[data-testid="quoteTweet"], [role="link"]:not(a)')) return false;
+            }
+            return true;
+        });
     const control = (tweet, testid) => ownElements(tweet, `[data-testid="${testid}"]`)[0];
     function identity(tweet) {
         const link = ownElements(tweet, 'a[href*="/status/"] time')[0]?.closest('a');
